@@ -1,5 +1,5 @@
 # 검사
-REQUEST.md 19절이 전체 매트릭스다. 매번 빈 임시 폴더에서 합성 킥, 스네어, 고역 노이즈, 동시 타격을 생성한다. 25/50 ms 이내 일대일 대응으로 정밀도와 재현율을 검사한다. 디코딩은 손상·다국어·세 포맷, 분리는 프레임 일치·유한값·캐시 손상·취소, 악보는 양 성부 길이와 재입력, 출력은 실제 렌더와 파형을 검사한다. 설치 환경별로 최초 실행, 오프라인 재실행, 재생 장치, 복구와 제거를 별도로 기록한다.
+매번 빈 임시 폴더에서 합성 킥, 스네어, 고역 노이즈, 동시 타격을 생성한다. 25/50 ms 이내 일대일 대응으로 정밀도와 재현율을 검사한다. 디코딩은 손상·다국어·세 포맷, 분리는 프레임 일치·유한값·캐시 손상·취소, 악보는 양 성부 길이와 재입력, 출력은 실제 렌더와 파형을 검사한다. 설치 환경별로 최초 실행, 오프라인 재실행, 재생 장치, 복구와 제거를 별도로 기록한다.
 
 실행은 BUILD_RELEASE.md 참조. 공개 GMD 샘플을 이용한 평가는 MODEL_BENCHMARK.md에 재현 절차가 있다. tests/test_audio.py에서 직접 만든 fixture는 프로젝트 MIT 조건이다. 외부 음원은 테스트 저장소에 두지 않는다. XML 보조 검사는 [W3C musicxml v4.0](https://github.com/w3c/musicxml/tree/v4.0/schema)의 musicxml.xsd, xml.xsd, xlink.xsd를 같은 폴더에 두고 두 import URL을 상대 경로로 바꿔 lxml.etree.XMLSchema.assertValid로 실행했다.
 
@@ -31,3 +31,11 @@ tests/test_band.py에서 합성 베이스 24음과 배음 비율 3종, 24가지 
 tests/test_guitar.py에서 저음량 스네어·고주파 누출·활성 부족, 동시음, 현 충돌과 무음, 손상 모델 차단, 프로젝트 값 검증, MIDI 재입력과 WAV, 기타 분리 도중 취소와 캐시 손상 복구를 검사했다. models/guitar.npz와 UMX-L 4개를 준비하고 BAND_MODELS=artifacts BAND_DEVICES=cpu,mps QT_QPA_PLATFORM=offscreen python -m pytest -q로 61개 통과했다. MPS는 기존 4트랙에서만 검사했다.
 
 같은 MP3로 로컬 artifacts/song-v4의 run.py, extra.py, verify.py를 QT_QPA_PLATFORM=offscreen PYTHONPATH=. 환경에서 실행했다. 새 캐시와 복구, 저장 후 재개, Qt에서 42개 마커 탐색, 0.1.3 읽기, 5트랙 ZIP의 WAV 재입력과 PCM 일치, 6초 구간 80% 속도 길이, 괄호 87개, 드럼 보이스 마디 길이, MusicXML 4.0 XSD, 3종 PDF 렌더와 MIDI, 믹서 설정 및 단독·제외·강화 WAV를 확인했다. 원본 SHA-256은 유지됐다. 청취와 외부 기보 앱 가져오기는 미확인이다.
+
+## 0.1.5 현재 곡 전환
+
+`QT_QPA_PLATFORM=offscreen python -m pytest -q`를 Git 인덱스에서 꺼낸 새 소스 트리에서 실행했다. 62개 통과, 가중치가 필요한 3개 생략. 모델을 준비하고 `QT_QPA_PLATFORM=offscreen BAND_MODELS=artifacts BAND_DEVICES=cpu,mps python -m pytest -q`를 실행해 65개 통과했다. 기타 분리는 CPU만 사용한다.
+
+tests/test_expand.py로 모드 기본값과 저장값, 설치 대화상자 취소, 설치 뒤 한 번 재시도, 전환 후 편집 내역·재생 위치·믹스·저장 복원, 원본 불일치, 캐시 재사용 취소를 검사한다. 길이가 같은 다른 원본도 해시가 다르면 기존 문서에 적용하지 않는다. 설치와 분리의 대체 함수는 UI 흐름 검사에만 사용한다.
+
+실제 모델 검사는 빈 앱 데이터 폴더로 시작해 4분 48초 MP3를 2트랙으로 열고 53초에서 마커와 드럼 음표를 변경한 뒤 현재 곡 5트랙 전환을 선택한다. 설치 대화상자에서 로컬 폴더를 선택했다. 전환 후 원본 해시와 기존 편집 필드, 재생 위치, 믹스 설정과 프리셋을 비교하고 저장 후 다시 열었다. 저작권 음원 및 실행 산출물은 로컬에만 남긴다.

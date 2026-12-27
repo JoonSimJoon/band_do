@@ -32,3 +32,7 @@ Windows는 x64 Python에서 python scripts/build.py 이후 Inno Setup 6의 ISCC.
 models/guitar.json의 크기와 SHA-256을 확인한 models/guitar.npz가 있어야 5트랙 모드가 표시된다. 소스에서 직접 준비할 경우 DEPENDENCIES.md의 훈련 절차를 참고한다. 검증한 설치본은 기타 모델과 ADTOF를 포함하고 UMX-L은 별도 설치한다. 모델은 Git에 포함하지 않으므로 별도 준비하지 않은 CI에는 기타 모델이 없다.
 
 artifacts/band_do-0.1.4-macOS-arm64.dmg SHA-256 `a35c30c821b7120c750a5ddf8df9a7f32037d67c0c886cfa93e093097554e1e1`. scripts/build.py, scripts/package_mac.sh, hdiutil verify, 체크섬과 codesign 검사를 통과했다. 읽기 전용 마운트에서 복사한 앱으로 --smoke-test와 로컬 UMX-L 폴더를 지정해 CPU 5트랙, ADTOF, 두 TAB 보기, PDF, MIDI, WAV 내보내기를 확인했다. ad hoc 서명이며 Apple 공증 및 Windows 실행은 미확인이다.
+
+## 0.1.5 macOS arm64 결과
+
+2026-12-27에 모델 포함 회귀 검사 후 scripts/build.py와 scripts/package_mac.sh를 실행했다. 로컬 DMG의 SHA-256은 `d4091ad3610fc31f435cb0cc27781ac6511a8f1e21d5e382e807fcd898e202b2`다. hdiutil verify와 체크섬, codesign 검사를 통과했다. 읽기 전용 마운트에서 복사한 앱에 UMX-L 폴더를 지정해 5트랙, ADTOF, TAB, MIDI, WAV 출력을 확인했다. ad hoc 서명이고 Apple 공증과 Windows 설치는 미확인이다. Git에는 소스만 게시하며 설치본과 가중치는 포함하지 않는다.

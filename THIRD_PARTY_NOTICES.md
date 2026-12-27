@@ -1,4 +1,4 @@
-# band_do 0.1.4
+# band_do 0.1.5
 The application code is MIT. Third-party components retain their own licenses.
 See licenses/ in this distribution for texts and models/OPEN_UNMIX_LICENSE for the inference adaptation.
 

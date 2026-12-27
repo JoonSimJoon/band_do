@@ -1,6 +1,6 @@
 [project]
 name = "band_do"
-version = "0.1.4"
+version = "0.1.5"
 requires-python = ">=3.12"
 dependencies = ["PySide6-Essentials", "numpy", "scipy", "soundfile", "sounddevice", "mido", "certifi", "torch==2.8.0"]
 

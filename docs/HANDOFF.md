@@ -1,6 +1,9 @@
 # 작업 재개
 
-Phase 6, macOS 0.1.4 미리 보기 이미지 확인까지 마쳤다. 현재 브랜치는 main이다. 빈 폴더에서 Git을 초기화했고 외부로 전송하지 않았다. 재개 시 git status를 확인한다.
+현재 버전은 0.1.5다. 공개 저장소는 [JoonSimJoon/band_do](https://github.com/JoonSimJoon/band_do)이며 기본 브랜치는 main이다. 재개 시 git status를 확인한다.
+
+- 작업 중 곡에 트랙을 추가하려면 왼쪽 현재 곡 분리 버튼을 누른다. 기존 드럼 편집을 유지한다. 5트랙의 새 드럼 검출 결과가 필요하면 원본 파일을 5트랙 모드로 새로 연다. 회귀 검사는 tests/test_expand.py와 TEST_PLAN.md를 참고한다.
+- 공개 저장소에는 모델, 원본 음원, 프로젝트, 설치 파일과 로컬 작업 자료를 넣지 않는다. 소스만으로 1·2트랙을 사용할 수 있다. 4트랙은 UMX-L 설치 후, 5트랙은 기타 가중치도 준비한 뒤 사용할 수 있다.
 
 - 0.1.4에서 5트랙 기타 분리와 TAB은 models/guitar.npz와 UMX-L 4개가 필요하다. Mac 빌드에 기타 모델을 포함했고 소스용 재현은 DEPENDENCIES.md에 있다. tests/test_guitar.py, scripts.evaluate --engine resonance, scripts.evaluate_guitar를 실행한다. 사용한 곡의 결과는 artifacts/song-v4, 비교 로그는 artifacts/v4에 있다. 사용자 파일과 모델을 커밋하지 않는다.
 - 다음은 독립 기타 녹음과 정답 TAB 대조, 혼합음 누출과 음 시작 시각 오차, 41개 스네어 후보 청감 검토다. 기타 모델 사용 범위, 제약과 측정 방법은 MODEL_BENCHMARK.md에서 확인한다.

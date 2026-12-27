@@ -32,7 +32,7 @@ jobs:
           if ($run.ExitCode -ne 0) { throw 'Bundle failed' }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" scripts/windows.iss
           if ($LASTEXITCODE) { throw 'Installer failed' }
-          $installer = 'artifacts/band_do-0.1.4-Windows-x64.exe'
+          $installer = 'artifacts/band_do-0.1.5-Windows-x64.exe'
           $setup = Start-Process $installer -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw 'Setup failed' }
           $dir = "$env:LOCALAPPDATA\Programs\band_do"
