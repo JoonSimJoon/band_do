@@ -1,0 +1,13 @@
+{
+  "modelId": "band_do-guitar",
+  "modelVersion": "1",
+  "file": "guitar.npz",
+  "sha256": "34b0186dbbeca9468e0d6c946c5005d08299baeadedf29820bcb5f5d8a5999bf",
+  "license": "CC BY 4.0",
+  "source": "https://magenta.tensorflow.org/datasets/nsynth",
+  "trainingData": "NSynth train · Engel et al. (2017), CC BY 4.0",
+  "prefixBytes": 1750300001,
+  "prefixSha256": "d276645e0b9bd74002949e1a2a3e29afeb9037868e5475ffeea98758e3f85047",
+  "examples": 21256,
+  "size": 6464938
+}

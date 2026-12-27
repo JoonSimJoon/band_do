@@ -1,0 +1,34 @@
+{
+  "modelId": "umxl",
+  "modelVersion": "5069601",
+  "license": "CC BY-NC-SA 4.0",
+  "backend": "torch",
+  "supportedStems": [
+    "drums",
+    "bass",
+    "other",
+    "vocals"
+  ],
+  "files": {
+    "bass": {
+      "downloadURL": "https://zenodo.org/records/5069601/files/bass-2ca1ce51.pth?download=1",
+      "sha256": "2ca1ce513369fde3a8cddbec2b519759ed3bb462d4b3247d99be4c58e70a1c1a",
+      "estimatedSize": 113101348
+    },
+    "other": {
+      "downloadURL": "https://zenodo.org/records/5069601/files/other-c8c5b3e6.pth?download=1",
+      "sha256": "c8c5b3e6781b7f9dff2625f3f08a0b91278f75c846c5db470284b653bdeb366e",
+      "estimatedSize": 113101348
+    },
+    "vocals": {
+      "downloadURL": "https://zenodo.org/records/5069601/files/vocals-bccbd9aa.pth?download=1",
+      "sha256": "bccbd9aa5414a5a1c869277dd9e44f1522beca0b2b2639a84fe4eeb911382fe6",
+      "estimatedSize": 113101348
+    },
+    "drums": {
+      "downloadURL": "https://zenodo.org/records/5069601/files/drums-69e0ebd4.pth?download=1",
+      "sha256": "69e0ebd402a0a0622ac9a887dfbc7fb7eb3b94f7fbdc1c843c26f1575104228a",
+      "estimatedSize": 113101348
+    }
+  }
+}

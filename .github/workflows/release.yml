@@ -1,0 +1,53 @@
+name: Desktop checks and installers
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python scripts/fetch_adtof.py
+      - run: python -m ruff check .
+      - run: python -m pytest -q
+      - run: python scripts/build.py
+      - if: runner.os == 'macOS'
+        run: bash scripts/package_mac.sh
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $run = Start-Process artifacts/band_do/band_do.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw 'Bundle failed' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" scripts/windows.iss
+          if ($LASTEXITCODE) { throw 'Installer failed' }
+          $installer = 'artifacts/band_do-0.1.4-Windows-x64.exe'
+          $setup = Start-Process $installer -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Setup failed' }
+          $dir = "$env:LOCALAPPDATA\Programs\band_do"
+          $test = Start-Process "$dir\band_do.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw 'Installed runtime failed' }
+          $remove = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw 'Uninstall failed' }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $installer -Leaf)" | Set-Content artifacts/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: band_do-${{ matrix.os }}
+          path: |
+            artifacts/*.dmg
+            artifacts/*.exe
+            artifacts/SHA256SUMS
+            THIRD_PARTY_NOTICES.md
+            CHANGELOG.md

@@ -1,0 +1,23 @@
+[project]
+name = "band_do"
+version = "0.1.4"
+requires-python = ">=3.12"
+dependencies = ["PySide6-Essentials", "numpy", "scipy", "soundfile", "sounddevice", "mido", "certifi", "torch==2.8.0"]
+
+[project.scripts]
+band_do = "band_do.app:main"
+
+[tool.setuptools]
+packages = ["band_do","models"]
+
+[tool.setuptools.package-data]
+models = ["*.json","guitar.npz","OPEN_UNMIX_LICENSE","Frame_RNN_adtofAll_0.data-00000-of-00001"]
+band_do = ["theme.qss"]
+
+[tool.ruff]
+exclude = [".env",".venv",".python","artifacts","dist","build"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B","UP","C4"]

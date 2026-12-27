@@ -1,0 +1,12 @@
+{
+  "modelId": "Frame_RNN_adtofAll_0",
+  "modelVersion": "b3968fb332f69b65ee07c089fc62f436503755db",
+  "downloadURL": "https://raw.githubusercontent.com/MZehren/ADTOF/b3968fb332f69b65ee07c089fc62f436503755db/adtof/models/Frame_RNN_adtofAll_0.data-00000-of-00001",
+  "sha256": "ff611129cb4a4d30722a54251e893341a58a016a40c419ab1e3786fc77a04779",
+  "estimatedSize": 5419973,
+  "license": "CC BY-NC-SA 4.0",
+  "backend": "PyTorch CPU",
+  "supportedStems": ["drums"],
+  "classes": ["kick", "snare", "tom", "hat", "cymbal"],
+  "thresholds": [0.22,0.24,0.32,0.22,0.30]
+}
