@@ -12,6 +12,8 @@ from .player import Player, gains, stretch
 from .score import GRIDS
 from .views import COLORS, NAMES, Sheet, Wave, clock
 
+MODES = ("dsp", "umxl", "direct", "guitar")
+
 
 def label(text, kind=""):
     w = W.QLabel(text)
@@ -63,8 +65,9 @@ def col(*items, **kw):
 class Job(QThread):
     progress = Signal(str, float)
 
-    def __init__(self, task, done):
+    def __init__(self, task, done, *, allow_install=False):
         super().__init__()
+        self.allow_install = allow_install
         self.task = task
         self.done = done
         self.error = None
@@ -142,17 +145,26 @@ class Window(W.QMainWindow):
         self.cancel = button("작업 취소", self.abort)
         self.busy = box(self.progress, self.cancel)
         self.busy.hide()
-        self.mode = combo(["빠른 분리 · DSP", "4트랙 · UMX-L", "드럼 단독 채보"])
+        self.mode = combo(
+            ["2트랙 · 드럼 + 반주", "4트랙 · UMX-L", "1트랙 · 분리 안 함"]
+        )
         if guitar.MODEL.is_file():
             self.mode.addItem("5트랙 · 기타 분리 + TAB")
         self.mode.setToolTip(
             "5트랙은 UMX-L 설치 후 CPU에서 기타와 나머지 반주를 분리합니다."
         )
-        saved = int(self.settings.value("mode", 0))
-        self.mode.setCurrentIndex(saved if 0 <= saved < self.mode.count() else 0)
+        default = self.best_mode() if audio.available(self.home / "models") else 0
+        saved = self.settings.value("mode", default, type=int)
+        self.mode.setCurrentIndex(saved if 0 <= saved < self.mode.count() else default)
         self.device = combo(
             ["CPU"] + (["Apple GPU · MPS"] if sys.platform == "darwin" else [])
         )
+        self.expand_btn = button(
+            "",
+            self.expand_tracks,
+            "드럼 악보와 마커를 유지하고 현재 곡의 악기를 더 나눕니다.",
+        )
+        self.expand_btn.setObjectName("primary")
         self.mode.currentIndexChanged.connect(self.update_device)
         self.update_device()
         self.models = button("", self.install)
@@ -187,6 +199,7 @@ class Window(W.QMainWindow):
             self.mode,
             self.device,
             self.models,
+            self.expand_btn,
             label("드럼 채보 방식", "muted"),
             self.transcriber,
             label("모델은 비상업용", "muted"),
@@ -199,7 +212,12 @@ class Window(W.QMainWindow):
             None,
             label("연습할 곡을 열어 주세요", "brand"),
             label("MP3   /   WAV   /   FLAC   /   .banddo", "muted"),
-            label("왼쪽에서 분리 방식을 고른 뒤 파일을 열거나 이곳에 끌어 놓으세요."),
+            label("드럼과 반주만 필요하면 2트랙을 선택하세요."),
+            label(
+                "보컬·베이스는 4트랙, 기타까지 나누려면 5트랙을 선택하세요."
+                if guitar.MODEL.is_file()
+                else "보컬과 베이스를 따로 들으려면 4트랙을 선택하세요."
+            ),
             box(button("음원 선택", self.open_dialog), None),
             None,
             margin=52,
@@ -234,6 +252,7 @@ class Window(W.QMainWindow):
             self.recent.addItem(item)
 
     def sync_controls(self):
+        self.update_expand_button()
         self.models.setText(
             "모델 재검사"
             if audio.available(self.home / "models")
@@ -262,11 +281,11 @@ class Window(W.QMainWindow):
             or ("메모리 부족" if isinstance(e, MemoryError) else type(e).__name__),
         )
 
-    def work(self, task, done):
+    def work(self, task, done, *, allow_install=False):
         if self.job:
             return
         self.player.pause()
-        self.job = Job(task, done)
+        self.job = Job(task, done, allow_install=allow_install)
         self.job.progress.connect(self.report)
         self.job.finished.connect(self.finished)
         self.sync_controls()
@@ -289,6 +308,9 @@ class Window(W.QMainWindow):
         try:
             if j.isInterruptionRequested() or isinstance(j.error, InterruptedError):
                 self.status.setText("작업 취소됨")
+            elif isinstance(j.error, audio.ModelRequired) and j.allow_install:
+                task, done = j.task, j.done
+                self.install(lambda: self.work(task, done), str(j.error))
             elif j.error:
                 self.fail(j.error)
             else:
@@ -301,15 +323,56 @@ class Window(W.QMainWindow):
             j.deleteLater()
 
     def update_device(self):
+        self.update_expand_button()
         self.device.setEnabled(self.mode.currentIndex() == 1)
         if not self.device.isEnabled():
             self.device.setCurrentIndex(0)
 
-    def install(self):
+    def best_mode(self):
+        return MODES.index("guitar") if self.mode.count() == 4 else MODES.index("umxl")
+
+    def expansion_target(self):
+        if self.d and len(self.d["mix"]) < 4 and self.mode.currentIndex() == 1:
+            return 1
+        return self.best_mode()
+
+    def update_expand_button(self):
+        target = MODES[self.expansion_target()]
+        count = len(audio.STEMS[target])
+        self.expand_btn.setVisible(bool(self.d) and len(self.d["mix"]) < count)
+        self.expand_btn.setText(f"현재 곡 {count}트랙으로 분리")
+        self.expand_btn.setAccessibleName(self.expand_btn.text())
+
+    def expand_tracks(self):
+        if self.job or not self.d:
+            return
+        target = self.expansion_target()
+        mode = MODES[target]
+        device = "mps" if mode == "umxl" and self.device.currentIndex() else "cpu"
+        current = self.d
+        position = self.player.time
+
+        def done(result):
+            self.mode.setCurrentIndex(target)
+            self.settings.setValue("mode", target)
+            self.loaded(result, self.path, expanding=True)
+            self.seek(position)
+            self.status.setText(
+                f"{len(self.tracks)}트랙 분리 완료 · 드럼 악보와 마커를 유지했습니다. 저장하면 프로젝트에 반영됩니다."
+            )
+
+        self.work(
+            lambda cb: project.expand_tracks(current, self.home, mode, device, cb),
+            done,
+            allow_install=True,
+        )
+
+    def install(self, resume=None, reason=""):
         prompt = W.QMessageBox(self)
         prompt.setWindowTitle("UMX-L · 개인 연습용")
         prompt.setText(
-            "Open-Unmix UMX-L · 452 MB"
+            (reason + "\n설치 후 곡 분석을 이어갑니다.\n" if resume else "")
+            + "Open-Unmix UMX-L · 452 MB"
             + chr(10)
             + "CC BY-NC-SA 4.0 · 비상업용 · 저작자 표시 · 동일조건 변경허락"
             + chr(10)
@@ -325,6 +388,7 @@ class Window(W.QMainWindow):
         )
         prompt.addButton(W.QMessageBox.StandardButton.Cancel)
         prompt.exec()
+        self.status.setText("모델 설치 취소됨 · 기존 작업을 유지합니다.")
         folder = None
         if prompt.clickedButton() == offline:
             path = W.QFileDialog.getExistingDirectory(
@@ -337,10 +401,20 @@ class Window(W.QMainWindow):
             return
 
         def done(_):
-            if self.mode.currentIndex() != 3:
-                self.mode.setCurrentIndex(1)
+            if resume:
+                resume()
+                return
+            if self.mode.currentIndex() not in (1, 3):
+                self.mode.setCurrentIndex(self.best_mode())
             self.settings.setValue("mode", self.mode.currentIndex())
-            self.status.setText("모델 확인 완료 · 오프라인 사용 가능")
+            self.status.setText(
+                "UMX-L 준비 완료 · "
+                + (
+                    f"‘{self.expand_btn.text()}’ 버튼을 눌러 적용하세요."
+                    if self.expand_btn.isVisible()
+                    else "오프라인 사용 가능"
+                )
+            )
 
         self.work(lambda cb: audio.install(self.home / "models", cb, folder), done)
 
@@ -390,11 +464,7 @@ class Window(W.QMainWindow):
                 if not p:
                     return
                 src = Path(p)
-            mode = (
-                existing["mode"]
-                if existing
-                else ("dsp", "umxl", "direct", "guitar")[self.mode.currentIndex()]
-            )
+            mode = existing["mode"] if existing else MODES[self.mode.currentIndex()]
             self.settings.setValue("mode", self.mode.currentIndex())
             dev = "mps" if self.device.currentIndex() and mode == "umxl" else "cpu"
             use_adtof = self.transcriber.currentText().startswith("ADTOF")
@@ -404,25 +474,27 @@ class Window(W.QMainWindow):
                     src, self.home, mode, dev, cb, existing, use_adtof=use_adtof
                 ),
                 lambda result: self.loaded(result, path if existing else None),
+                allow_install=True,
             )
         except Exception as e:
             self.fail(e)
 
-    def loaded(self, result, path=None):
+    def loaded(self, result, path=None, *, expanding=False):
         self.autosave.stop()
         self.d, self.tracks, play, self.waves, hit, self.raw_tracks = result
         self.path = None if path == self.recovery else path
-        self.past = self.d.pop("undo", [])
-        self.future.clear()
+        if not expanding:
+            self.past = self.d.pop("undo", [])
+            self.future.clear()
         self.selected = None
         self.zoom = 1
         self.bar = -1
-        self.dirty = path == self.recovery
+        self.dirty = expanding or path == self.recovery
         self.player.set_audio(play, self.d)
         self.player.seek(0)
         if self.path:
             self.fill_recent(path)
-        if path != self.recovery:
+        if not expanding and path != self.recovery:
             self.recovery.unlink(missing_ok=True)
         self.practice.setChecked(False)
         self.side.show()
@@ -439,7 +511,7 @@ class Window(W.QMainWindow):
                 engine = "ADTOF · 라이드/크래시 구분 · 괄호는 약한 스네어 후보"
         self.status.setText(
             ("캐시 재사용" if hit else "분석 완료")
-            + f"   /   {self.d['mode'].upper()}   /   {len(self.d['events'])} 타격   /   {engine}   /   주황은 낮은 점수, 초록은 수동 편집"
+            + f"   /   {len(self.tracks)}트랙   /   {len(self.d['events'])} 타격   /   {engine}   /   주황은 낮은 점수, 초록은 수동 편집"
         )
         if not self.d.get("tempoScore"):
             self.status.setText(

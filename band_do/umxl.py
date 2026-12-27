@@ -6,7 +6,7 @@ import io
 import torch
 from torch import nn
 
-from .audio import MANIFEST, NAMES
+from .audio import MANIFEST, NAMES, ModelRequired
 
 
 class Unmix(nn.Module):
@@ -36,11 +36,13 @@ def make_separator(folder, device, progress):
     for name in NAMES:
         progress("모델 검사 · " + name, len(nets) / 4)
         p = folder / (name + ".pth")
-        if not p.exists():
-            raise FileNotFoundError("먼저 UMX-L을 설치하세요.")
+        if not p.is_file():
+            raise ModelRequired("보컬·베이스 분리에는 UMX-L 설치가 필요합니다.")
         data = p.read_bytes()
         if hashlib.sha256(data).hexdigest() != MANIFEST["files"][name]["sha256"]:
-            raise ValueError("모델 손상 · 다시 설치하세요")
+            raise ModelRequired(
+                "UMX-L 모델 검증에 실패했습니다. 설치하면 손상된 파일을 교체합니다."
+            )
         state = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
         net = Unmix()
         net.load_state_dict({k: state[k] for k in net.state_dict()})

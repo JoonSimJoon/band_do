@@ -19,6 +19,16 @@ import models
 RATE = 44100
 MANIFEST = json.loads(Path(models.__file__).with_name("manifest.json").read_text())
 NAMES = MANIFEST["supportedStems"]
+STEMS = {
+    "direct": ["drums"],
+    "dsp": ["drums", "other"],
+    "umxl": NAMES,
+    "guitar": [*NAMES, "guitar"],
+}
+
+
+class ModelRequired(FileNotFoundError):
+    """UMX-L installation can repair a missing or damaged checkpoint."""
 
 
 def digest(path):
@@ -61,6 +71,7 @@ def install(folder, progress, local=None):
     folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=folder) as tmp:
         for i, (key, m) in enumerate(MANIFEST["files"].items()):
+            progress("모델 확인 · " + key, i / len(NAMES))
             dst = folder / (key + ".pth")
             if dst.exists() and digest(dst) == m["sha256"]:
                 continue
@@ -85,6 +96,7 @@ def install(folder, progress, local=None):
             if digest(part) != m["sha256"]:
                 raise ValueError("모델 검증 실패 · 다시 설치하세요")
             part.replace(dst)
+    progress("모델 확인 완료", 1)
 
 
 def hpss(x):
@@ -135,12 +147,7 @@ def separate(x, mode, folder, device, progress):
 def analyze(path, home, mode="dsp", device="cpu", progress=lambda *_: None):
     progress("원본 확인", 0)
     sha = digest(path)
-    names = {
-        "direct": ["drums"],
-        "dsp": ["drums", "other"],
-        "umxl": NAMES,
-        "guitar": [*NAMES, "guitar"],
-    }[mode]
+    names = STEMS[mode]
     if mode == "guitar" and device != "cpu":
         raise ValueError("기타 분리는 CPU에서 지원합니다.")
     if device not in ("cpu", "mps"):
@@ -161,6 +168,8 @@ def analyze(path, home, mode="dsp", device="cpu", progress=lambda *_: None):
                 raise ValueError("길이 불일치")
             progress("캐시 재사용", 1)
             return sha, tracks, True
+        except InterruptedError:
+            raise
         except (OSError, KeyError, ValueError, TypeError, sf.LibsndfileError) as err:
             progress("캐시 복구 · " + type(err).__name__, 0)
     x = decode(path)

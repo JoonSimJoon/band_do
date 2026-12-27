@@ -2,11 +2,12 @@ import json
 import os
 import tempfile
 import uuid
+from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import adtof, strings
-from .audio import RATE, analyze, enhance, peaks
+from .audio import RATE, STEMS, analyze, enhance, peaks
 from .drums import KIT, detect, estimate, suggest
 from .player import stretch
 from .score import GRIDS
@@ -192,6 +193,22 @@ def choose_grid(events, bpm, origin):
         )
 
     return "1/32" if occupied(32) > occupied(16) else "1/16"
+
+
+def expand_tracks(current, home, mode, device, progress):
+    """Keep the current score intact until the new separation is ready."""
+    if mode not in ("umxl", "guitar") or not set(current["mix"]) < set(STEMS[mode]):
+        raise ValueError("현재 곡보다 트랙 수가 많은 분리 방식을 선택하세요.")
+    draft = deepcopy(current)
+    draft["mode"] = mode
+    draft.pop("strings", None)
+    for key in ("mix", "preset"):
+        if key in draft:
+            for name in STEMS[mode]:
+                draft[key].setdefault(
+                    name, {"gain": 1.0, "muted": False, "solo": False}
+                )
+    return load_song(Path(draft["sourceAudio"]), home, mode, device, progress, draft)
 
 
 def load_song(
